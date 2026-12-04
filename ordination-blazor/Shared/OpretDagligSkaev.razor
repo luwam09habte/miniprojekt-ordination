@@ -64,6 +64,7 @@
                         <li class="list-group-item">@($"Tidspunkt: {tid}, antal: {antal}")</li>
                     }
                 </ul>
+                <p class="mt-2"><strong>Samlet dosis pr. døgn:</strong> @SamletDosis.ToString("0.##") @laegemiddel?.enhed</p>
             </div>
             <div class="col-sm-2"></div>
         </div>
@@ -97,7 +98,8 @@
     private List<Dosis> doser = new List<Dosis>();
 
     private TimeOnly Tid { get; set; }
-    private int Antal { get; set; }
+    private double Antal { get; set; }
+    private double SamletDosis => doser.Sum(dosis => dosis.antal);
 
     private async void Opret() {
         if (Patient == null || laegemiddel == null) {
