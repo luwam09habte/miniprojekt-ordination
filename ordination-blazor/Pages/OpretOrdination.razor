@@ -14,8 +14,17 @@
 
         <div class="row">
             <div class="col-md-4 border p-3">
-                <h3>Vælg patient</h3>
-                <PatientList onSelectPatient="@onSelectPatient" patienter="@patienter"></PatientList>
+                <h3>Indtast patientens CPR-nummer</h3>
+                <div class="input-group">
+                    <input @bind="cprInput" type="text" class="form-control" placeholder="ddmmåå-xxxx" aria-label="Patientens CPR-nummer">
+                    <button class="btn btn-outline-primary" @onclick="FindPatient">Find patient</button>
+                </div>
+                @if (patient != null) {
+                    <p class="mt-2">Fundet: @patient.navn (@patient.cprnr)</p>
+                }
+                @if (!string.IsNullOrEmpty(patientSearchMessage)) {
+                    <div class="alert alert-danger mt-2" role="alert">@patientSearchMessage</div>
+                }
             </div>
             <div class="col-md-4 border p-3">
                 <h3>Vælg lægemiddel</h3>
@@ -65,17 +74,35 @@
     private enum State { Start, OpretPN, OpretFast, OpretSkaev }
     private State PageState = State.Start;
     private string message { get; set; } = "";
+    private string cprInput { get; set; } = "";
+    private string patientSearchMessage { get; set; } = "";
 
     protected override async Task OnInitializedAsync()
     {
         patienter = await apiService.GetPatienter();        
     }
 
-    private void onSelectPatient(PatientResponse p) {
-        this.patient = p;
-        Console.WriteLine("Selected " + p);
+    private void FindPatient() {
+        patient = null;
+        patientSearchMessage = "";
+        string cpr = NormalizeCpr(cprInput);
+        if (cpr.Length != 10) {
+            patientSearchMessage = "Indtast et CPR-nummer med 10 cifre.";
+            return;
+        }
+
+        patient = patienter?.FirstOrDefault(p => NormalizeCpr(p.cprnr) == cpr);
+        if (patient == null) {
+            patientSearchMessage = "Der blev ikke fundet en patient med det CPR-nummer.";
+            return;
+        }
+
+        Console.WriteLine("Selected " + patient);
         BeregnAnbefaletDøgnDosis();
     }
+
+    private static string NormalizeCpr(string? cpr) =>
+        new string((cpr ?? "").Where(char.IsDigit).ToArray());
 
     private void onSelectLægemiddel(Laegemiddel l) {
         this.laegemiddel = l;
@@ -120,6 +147,14 @@
     }
 
     private void ClickOpret() {
+        if (patient == null || NormalizeCpr(cprInput) != NormalizeCpr(patient.cprnr)) {
+            patientSearchMessage = "Indtast og slå patientens CPR-nummer op først.";
+            return;
+        }
+        if (laegemiddel == null) {
+            patientSearchMessage = "Vælg et lægemiddel først.";
+            return;
+        }
         if (type == OrdinationType.PN) {
             PageState = State.OpretPN;
         } else if (type == OrdinationType.DagligFast) {
